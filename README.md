@@ -1,5 +1,11 @@
 # time-series - Easily collect and archive open data over time
 
+[![Minimum Rust 1.95.0](https://img.shields.io/badge/rust-1.95.0%2B-orange.svg?logo=rust)](https://releases.rs/docs/1.95.0/)
+[![Lines of Code](https://www.aschey.tech/tokei/github/gendx/time-series?category=code&branch=main)](https://github.com/gendx/time-series)
+[![Dependencies](https://deps.rs/repo/github/gendx/time-series/status.svg)](https://deps.rs/repo/github/gendx/time-series)
+[![Build Status](https://github.com/gendx/time-series/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/gendx/time-series/actions/workflows/build.yml)
+[![Test Status](https://github.com/gendx/time-series/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/gendx/time-series/actions/workflows/tests.yml)
+
 This project facilitates archiving of open data with a simple configuration
 format. Data is fetched at regular intervals and collected into a database,
 leveraging interning with the [`jinterner` crate](https://docs.rs/jinterner) to
