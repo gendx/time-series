@@ -1,0 +1,11 @@
+/var/log/time-series/*.log {
+    daily
+    missingok
+    rotate 10
+    compress
+    delaycompress
+    compresscmd /usr/bin/xz
+    uncompresscmd /usr/bin/unxz
+    notifempty
+    nocreate
+}

@@ -1,0 +1,34 @@
+on: [push, pull_request]
+name: Lints on nightly toolchain
+jobs:
+  clippy:
+    runs-on: ubuntu-latest
+    env:
+      RUSTFLAGS: "-D warnings"
+      RUSTDOCFLAGS: "-Z unstable-options --no-run --no-capture --test-builder clippy-driver"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: clippy
+
+      - name: Check Clippy lints (default features)
+        run: cargo clippy --verbose --all
+      - name: Check Clippy lints (no default features)
+        run: cargo clippy --verbose --all --no-default-features
+      - name: Check Clippy lints (all features)
+        run: cargo clippy --verbose --all --all-features
+
+      - name: Check Clippy lints (gzip feature)
+        run: cargo clippy --verbose --all --no-default-features --features=gzip
+      - name: Check Clippy lints (zip feature)
+        run: cargo clippy --verbose --all --no-default-features --features=zip
+
+      - name: Check Clippy lints on tests (default features)
+        run: cargo clippy --verbose --all --tests
+      - name: Check Clippy lints on tests (no default features)
+        run: cargo clippy --verbose --all --tests --no-default-features
+      - name: Check Clippy lints on tests (all features)
+        run: cargo clippy --verbose --all --tests --all-features
