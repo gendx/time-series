@@ -2,7 +2,7 @@
 
 [![Minimum Rust 1.95.0](https://img.shields.io/badge/rust-1.95.0%2B-orange.svg?logo=rust)](https://releases.rs/docs/1.95.0/)
 [![Lines of Code](https://www.aschey.tech/tokei/github/gendx/time-series?category=code&branch=main)](https://github.com/gendx/time-series)
-[![Dependencies](https://deps.rs/repo/github/gendx/time-series/status.svg)](https://deps.rs/repo/github/gendx/time-series)
+[![Dependencies](https://deps.rs/repo/github/gendx/time-series/status.svg?path=archiver)](https://deps.rs/repo/github/gendx/time-series?path=archiver)
 [![Build Status](https://github.com/gendx/time-series/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/gendx/time-series/actions/workflows/build.yml)
 [![Test Status](https://github.com/gendx/time-series/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/gendx/time-series/actions/workflows/tests.yml)
 
@@ -11,7 +11,7 @@ format. Data is fetched at regular intervals and collected into a database,
 leveraging interning with the [`jinterner` crate](https://docs.rs/jinterner) to
 deduplicate data that didn't change.
 
-## Configuration
+## Archiver configuration
 
 The `config.json` file expects a list of data sources. The following example
 fetches a JSON data source every minute, passing an API access key in a custom

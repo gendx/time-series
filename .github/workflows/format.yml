@@ -3,6 +3,9 @@ name: Formatting on nightly toolchain
 jobs:
   format:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: archiver
     steps:
       - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@nightly

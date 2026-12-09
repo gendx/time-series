@@ -11,6 +11,9 @@ jobs:
           - 1.95.0  # MSRV
       fail-fast: false
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: archiver
     env:
       RUSTFLAGS: "-D warnings -C debug_assertions"
     steps:

@@ -3,6 +3,9 @@ name: Lints on nightly toolchain
 jobs:
   clippy:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: archiver
     env:
       RUSTFLAGS: "-D warnings"
       RUSTDOCFLAGS: "-Z unstable-options --no-run --no-capture --test-builder clippy-driver"
