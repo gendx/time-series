@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 mod config;
+mod database;
 mod logger;
 mod parser;
 mod series;

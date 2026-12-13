@@ -1,19 +1,17 @@
 use crate::config::{Format, Source};
+use crate::database::{DataPoint, Database, FetchError, SnapshotMark, Value};
 use crate::parser::{self, Parser};
 use crate::util::Bytes;
 use anyhow::Result;
 #[cfg(any(not(feature = "gzip"), not(feature = "zip")))]
 use anyhow::bail;
-use chrono::serde::ts_seconds;
 use chrono::{DateTime, Utc};
 use futures::{FutureExt, select};
 use get_size2::GetSize;
-use jinterner::{ArrayOrder, ExtendJinterners, IValue, Jinterners, Mapping, Stats};
+use jinterner::{ArrayOrder, Stats};
 use log::{debug, error, info, trace, warn};
 use rand::RngExt;
 use reqwest::Client;
-use serde::de::{DeserializeSeed, Error, SeqAccess, Visitor};
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::io::{ErrorKind, Write};
 use std::ops::{Div, Sub};
 use std::path::{Path, PathBuf};
@@ -478,41 +476,13 @@ impl Context {
     }
 
     fn load_incremental_db(&mut self) -> Result<Database> {
-        let mut database = Database::default();
-        let mut bytes = self.incremental.as_slice();
-        let mut count = 0;
-
-        while !bytes.is_empty() {
-            let mut deserializer = postcard::Deserializer::from_bytes(bytes);
-            match DeserializeSeed::deserialize(
-                ExtendDatabase {
-                    database: &mut database,
-                },
-                &mut deserializer,
-            ) {
-                Ok(()) => (),
-                Err(e) => {
-                    error!(
-                        "[{}] Failed to deserialize chunk {}: {:?}",
-                        self.id, count, e
-                    );
-                    return Err(e.into());
-                }
-            };
-            bytes = match deserializer.finalize() {
-                Ok(bytes) => bytes,
-                Err(e) => {
-                    error!(
-                        "[{}] Failed to deserialize chunk {}: {:?}",
-                        self.id, count, e
-                    );
-                    return Err(e.into());
-                }
-            };
-            count += 1;
+        match Database::deserialize_bytes(self.incremental.as_slice()) {
+            Ok(database) => Ok(database),
+            Err(e) => {
+                error!("[{}] Failed to deserialize database: {:?}", self.id, e);
+                Err(e.into())
+            }
         }
-
-        Ok(database)
     }
 
     fn parse(&mut self, bytes: &[u8]) -> Value {
@@ -1107,178 +1077,5 @@ impl Div<usize> for Sizes {
             sets: self.sets / other,
             objects: self.objects / other,
         }
-    }
-}
-
-#[derive(Debug, PartialEq, Eq, Serialize, Deserialize, GetSize)]
-struct DataPoint {
-    #[serde(with = "ts_seconds")]
-    timestamp: DateTime<Utc>,
-    value: Value,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, GetSize)]
-enum Value {
-    Value(IValue),
-    Error(FetchError),
-}
-
-impl Value {
-    fn map(&self, mapping: &Mapping) -> Self {
-        match self {
-            Value::Value(v) => Value::Value(mapping.map(*v)),
-            Value::Error(e) => Value::Error(e.clone()),
-        }
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, GetSize)]
-enum FetchError {
-    Network { error: String },
-    HttpResponse { code: u16, error: String },
-    Parse { error: String },
-}
-
-#[derive(Default, PartialEq, Eq, Serialize, Deserialize, GetSize)]
-struct Database {
-    jinterners: Jinterners,
-    series: Vec<DataPoint>,
-}
-
-impl Database {
-    fn snapshot(&self) -> Snapshot<'_> {
-        Snapshot {
-            jinterners: self.jinterners.snapshot(),
-            series: &self.series,
-        }
-    }
-}
-
-#[derive(Default, Clone, Copy)]
-struct SnapshotMark {
-    jinterners: jinterner::SnapshotMark,
-    series_mark: usize,
-}
-
-struct Snapshot<'a> {
-    jinterners: jinterner::Snapshot<'a>,
-    series: &'a [DataPoint],
-}
-
-impl Snapshot<'_> {
-    fn mark(&self) -> SnapshotMark {
-        SnapshotMark {
-            jinterners: self.jinterners.mark(),
-            series_mark: self.series.len(),
-        }
-    }
-
-    fn diff(&self, start: SnapshotMark) -> SnapshotDiff<'_> {
-        SnapshotDiff {
-            jinterners: self.jinterners.diff(start.jinterners),
-            series: &self.series[start.series_mark..],
-        }
-    }
-}
-
-struct SnapshotDiff<'a> {
-    jinterners: jinterner::SnapshotDiff<'a>,
-    series: &'a [DataPoint],
-}
-
-impl Serialize for SnapshotDiff<'_> {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
-        (&self.jinterners, &self.series).serialize(serializer)
-    }
-}
-
-struct ExtendDatabase<'a> {
-    database: &'a mut Database,
-}
-
-impl<'de> DeserializeSeed<'de> for ExtendDatabase<'_> {
-    type Value = ();
-
-    fn deserialize<D>(self, deserializer: D) -> Result<Self::Value, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        deserializer.deserialize_tuple(
-            2,
-            ExtendDatabaseVisitor {
-                database: self.database,
-            },
-        )
-    }
-}
-
-struct ExtendDatabaseVisitor<'a> {
-    database: &'a mut Database,
-}
-
-impl<'de> Visitor<'de> for ExtendDatabaseVisitor<'_> {
-    type Value = ();
-
-    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
-        formatter.write_str("a tuple with 2 elements")
-    }
-
-    fn visit_seq<A>(self, mut seq: A) -> Result<Self::Value, A::Error>
-    where
-        A: SeqAccess<'de>,
-    {
-        seq.next_element_seed(ExtendJinterners::new(&mut self.database.jinterners))?
-            .ok_or_else(|| A::Error::invalid_length(0, &self))?;
-        seq.next_element_seed(ExtendSeries {
-            series: &mut self.database.series,
-        })?
-        .ok_or_else(|| A::Error::invalid_length(1, &self))?;
-        Ok(())
-    }
-}
-
-struct ExtendSeries<'a> {
-    series: &'a mut Vec<DataPoint>,
-}
-
-impl<'de> DeserializeSeed<'de> for ExtendSeries<'_> {
-    type Value = ();
-
-    fn deserialize<D>(self, deserializer: D) -> Result<Self::Value, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        deserializer.deserialize_seq(ExtendSeriesVisitor {
-            series: self.series,
-        })
-    }
-}
-
-struct ExtendSeriesVisitor<'a> {
-    series: &'a mut Vec<DataPoint>,
-}
-
-impl<'de> Visitor<'de> for ExtendSeriesVisitor<'_> {
-    type Value = ();
-
-    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
-        write!(formatter, "a sequence of data points")
-    }
-
-    fn visit_seq<A>(self, mut seq: A) -> Result<(), A::Error>
-    where
-        A: SeqAccess<'de>,
-    {
-        if let Some(additional) = seq.size_hint() {
-            self.series.reserve(additional);
-        }
-
-        while let Some(item) = seq.next_element()? {
-            self.series.push(item);
-        }
-        Ok(())
     }
 }
