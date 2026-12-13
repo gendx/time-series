@@ -37,7 +37,7 @@ database file is rotated: the current database is optimized and compressed to
             "filename": "my-data.db"
         },
         "rotate": {
-            "memory_limit": 104857600,
+            "memory_limit": {"mib": 100},
             "frequency": {"weeks": 1}
         }
     }

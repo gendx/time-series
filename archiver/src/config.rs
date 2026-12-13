@@ -58,7 +58,7 @@ pub struct Target {
 #[derive(Deserialize)]
 pub struct Rotate {
     /// Rotate when the in-memory database exceeds these many bytes.
-    pub memory_limit: Option<u64>,
+    pub memory_limit: Option<Memory>,
     /// Rotate at the given frequency.
     pub frequency: Option<Duration>,
 }
@@ -108,6 +108,42 @@ impl TryFrom<&Duration> for std::time::Duration {
             bail!("Duration is 0 seconds");
         }
         Ok(std::time::Duration::from_secs(seconds))
+    }
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Memory {
+    #[serde(default)]
+    bytes: u64,
+    /// 1024 bytes.
+    #[serde(default)]
+    kib: u64,
+    /// 1024 KiB.
+    #[serde(default)]
+    mib: u64,
+    /// 1024 MiB.
+    #[serde(default)]
+    gib: u64,
+    /// 1024 GiB.
+    #[serde(default)]
+    tib: u64,
+    /// 1024 TiB.
+    #[serde(default)]
+    pib: u64,
+    /// 1024 PiB.
+    #[serde(default)]
+    eib: u64,
+}
+
+impl Memory {
+    pub fn bytes(&self) -> Option<u64> {
+        let pib = self.eib.checked_mul(1024)?.checked_add(self.pib)?;
+        let tib = pib.checked_mul(1024)?.checked_add(self.tib)?;
+        let gib = tib.checked_mul(1024)?.checked_add(self.gib)?;
+        let mib = gib.checked_mul(1024)?.checked_add(self.mib)?;
+        let kib = mib.checked_mul(1024)?.checked_add(self.kib)?;
+        let bytes = kib.checked_mul(1024)?.checked_add(self.bytes)?;
+        Some(bytes)
     }
 }
 
@@ -204,6 +240,140 @@ mod test {
             }
             .seconds(),
             Some(2 * (604800 + 86400 + 3600 + 60 + 1))
+        );
+    }
+
+    #[test]
+    fn test_memory_to_bytes() {
+        assert_eq!(
+            Memory {
+                bytes: 0,
+                kib: 0,
+                mib: 0,
+                gib: 0,
+                tib: 0,
+                pib: 0,
+                eib: 0,
+            }
+            .bytes(),
+            Some(0)
+        );
+        assert_eq!(
+            Memory {
+                bytes: 1,
+                kib: 0,
+                mib: 0,
+                gib: 0,
+                tib: 0,
+                pib: 0,
+                eib: 0,
+            }
+            .bytes(),
+            Some(1)
+        );
+        assert_eq!(
+            Memory {
+                bytes: 0,
+                kib: 1,
+                mib: 0,
+                gib: 0,
+                tib: 0,
+                pib: 0,
+                eib: 0,
+            }
+            .bytes(),
+            Some(0x400)
+        );
+        assert_eq!(
+            Memory {
+                bytes: 0,
+                kib: 0,
+                mib: 1,
+                gib: 0,
+                tib: 0,
+                pib: 0,
+                eib: 0,
+            }
+            .bytes(),
+            Some(0x10_0000)
+        );
+        assert_eq!(
+            Memory {
+                bytes: 0,
+                kib: 0,
+                mib: 0,
+                gib: 1,
+                tib: 0,
+                pib: 0,
+                eib: 0,
+            }
+            .bytes(),
+            Some(0x4000_0000)
+        );
+        assert_eq!(
+            Memory {
+                bytes: 0,
+                kib: 0,
+                mib: 0,
+                gib: 1,
+                tib: 0,
+                pib: 0,
+                eib: 0,
+            }
+            .bytes(),
+            Some(0x4000_0000)
+        );
+        assert_eq!(
+            Memory {
+                bytes: 0,
+                kib: 0,
+                mib: 0,
+                gib: 0,
+                tib: 1,
+                pib: 0,
+                eib: 0,
+            }
+            .bytes(),
+            Some(0x100_0000_0000)
+        );
+        assert_eq!(
+            Memory {
+                bytes: 0,
+                kib: 0,
+                mib: 0,
+                gib: 0,
+                tib: 0,
+                pib: 1,
+                eib: 0,
+            }
+            .bytes(),
+            Some(0x4_0000_0000_0000)
+        );
+        assert_eq!(
+            Memory {
+                bytes: 0,
+                kib: 0,
+                mib: 0,
+                gib: 0,
+                tib: 0,
+                pib: 0,
+                eib: 1,
+            }
+            .bytes(),
+            Some(0x1000_0000_0000_0000)
+        );
+        assert_eq!(
+            Memory {
+                bytes: 1,
+                kib: 1,
+                mib: 1,
+                gib: 1,
+                tib: 1,
+                pib: 1,
+                eib: 1,
+            }
+            .bytes(),
+            Some(0x1004_0100_4010_0401)
         );
     }
 }

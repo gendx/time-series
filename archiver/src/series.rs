@@ -677,7 +677,9 @@ impl Context {
     }
 
     fn should_rotate(&self) -> bool {
-        if let Some(memory_limit) = self.source.rotate.memory_limit {
+        if let Some(ref memory_limit) = self.source.rotate.memory_limit
+            && let Some(memory_limit) = memory_limit.bytes()
+        {
             let database_size = self.database.get_size();
             if database_size as u64 >= memory_limit {
                 info!(
